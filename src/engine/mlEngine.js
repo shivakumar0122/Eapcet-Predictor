@@ -189,20 +189,33 @@ export function rankCollegesForOptimizer({ studentRank, category, gender, rows, 
       studentRank,
       ...pred,
     };
-  }).filter(r => r.instCode && r.branchCode && r.cutoffRank != null);
+  }).filter(r => r.instCode && r.branchCode && r.cutoffRank != null && r.cutoffRank > 0);
 
-  // Sort by eligibility probability descending initially
-  scored.sort((a, b) => b.eligibilityProb - a.eligibilityProb);
+  // 1. Safe: above student rank (cutoff >= studentRank), sorted ascending by rankDiff (minimum difference first)
+  const safe = scored
+    .filter(r => r.rankDiff >= 0)
+    .map(r => ({ ...r, label: 'SAFE' }))
+    .sort((a, b) => a.rankDiff - b.rankDiff)
+    .slice(0, 20);
 
-  const safe = scored.filter(r => r.label === 'SAFE');
-  // Sort SAFE colleges by how close they are to the student's rank (ascending rank diff)
-  safe.sort((a, b) => a.rankDiff - b.rankDiff);
+  // 2. Dream: negative rank difference (cutoff < studentRank), sorted descending by rankDiff (decreasing difference: -10, -100...)
+  const dream = scored
+    .filter(r => r.rankDiff < 0)
+    .map(r => ({ ...r, label: 'DREAM' }))
+    .sort((a, b) => b.rankDiff - a.rankDiff)
+    .slice(0, 20);
+
+  // 3. Moderate: less rank difference (top 20 closest by absolute difference), sorted with lowest probability/confidence first
+  const moderate = [...scored]
+    .sort((a, b) => Math.abs(a.rankDiff) - Math.abs(b.rankDiff))
+    .slice(0, 20)
+    .map(r => ({ ...r, label: 'MODERATE' }))
+    .sort((a, b) => a.confidence - b.confidence);
 
   return {
-    safe: safe.slice(0, 20),
-    moderate: scored.filter(r => r.label === 'MODERATE').slice(0, 20),
-    dream: scored.filter(r => r.label === 'DREAM').slice(0, 20),
-    notEligible: scored.filter(r => r.label === 'NOT ELIGIBLE'),
+    safe,
+    moderate,
+    dream,
     all: scored,
   };
 }

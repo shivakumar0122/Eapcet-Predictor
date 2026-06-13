@@ -50,7 +50,6 @@ export default function Optimizer() {
     { key: 'safe', label: 'Safe', count: results?.safe?.length || 0, color: '#10B981' },
     { key: 'moderate', label: 'Moderate', count: results?.moderate?.length || 0, color: '#F59E0B' },
     { key: 'dream', label: 'Dream', count: results?.dream?.length || 0, color: '#F43F5E' },
-    { key: 'notEligible', label: 'N/A', count: results?.notEligible?.length || 0, color: '#6B7280' },
   ];
 
   const activeList = results?.[activeTab] || [];
@@ -158,7 +157,7 @@ export default function Optimizer() {
                     </Text>
                   </GlassCard>
                 ) : (
-                  activeList.slice(0, 50).map((item, i) => (
+                  activeList.map((item, i) => (
                     <GlassCard key={`${item.instCode}__${item.branchCode}__${i}`} style={styles.resultCard}>
                       <View style={styles.resultHeader}>
                         <View style={styles.resultInfo}>
@@ -166,7 +165,7 @@ export default function Optimizer() {
                             {item.collegeName}
                           </Text>
                           <Text style={[styles.resultBranch, { color: theme.textSecondary }]} numberOfLines={1}>
-                            {item.branchName}
+                            <Text style={{ fontWeight: '700' }}>{item.branchCode}</Text> — {item.branchName}
                           </Text>
                           <Text style={[styles.resultMeta, { color: theme.textMuted }]}>
                             {item.instCode} · {item.district}
@@ -189,11 +188,6 @@ export default function Optimizer() {
                       <ConfidenceBar score={item.confidence} label={item.label} compact />
                     </GlassCard>
                   ))
-                )}
-                {activeList.length > 50 && (
-                  <Text style={[styles.moreText, { color: theme.textMuted }]}>
-                    Showing top 50 of {activeList.length}
-                  </Text>
                 )}
               </View>
             </>
@@ -241,4 +235,31 @@ const styles = StyleSheet.create({
   emptyCard: { alignItems: 'center', paddingVertical: 40 },
   emptyText: { fontSize: 14 },
   moreText: { textAlign: 'center', fontSize: 13, marginTop: 12 },
+  sortContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+    marginBottom: 10,
+    marginTop: 6,
+  },
+  sortLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  sortButtons: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  sortBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  sortBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
 });

@@ -17,6 +17,11 @@ import { getAllCutoffs } from '../../src/engine/counselingEngine';
 import { formatRank } from '../../src/utils/rankUtils';
 import { CATEGORY_COLUMNS } from '../../src/constants/categories';
 
+const TOP_TEN_COLLEGES = new Set([
+  'JNTH', 'OUCE', 'CBIT', 'VJEC', 'VASV',
+  'GRRR', 'KMIT', 'BVRI', 'CVRH', 'VMEG'
+]);
+
 export default function Search() {
   const { theme } = useTheme();
   const { phase1, colleges, branches, indexes, supportedCodes } = useData();
@@ -52,7 +57,7 @@ export default function Search() {
         seen.add(key);
         results.push({
           instCode, instName, branchCode, branchName, place, district,
-          isSupported: supportedCodes.has(instCode),
+          isSupported: TOP_TEN_COLLEGES.has(instCode),
           type: (row['COLLEGE TYPE'] || row['TYPE'] || '').trim(),
         });
         if (results.length >= 50) break;
