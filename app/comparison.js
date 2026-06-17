@@ -1,9 +1,9 @@
 /**
  * College Comparison Screen — compare two colleges side-by-side
  */
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, TouchableOpacity, FlatList, Modal,
+  View, Text, ScrollView, StyleSheet, TouchableOpacity, FlatList, Modal, Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -23,14 +23,15 @@ export default function Comparison() {
   const router = useRouter();
   const { phase1, indexes, colleges } = useData();
 
-  const [collegeA, setCollegeA] = useState(null);
-  const [collegeB, setCollegeB] = useState(null);
-  const [branchA, setBranchA] = useState(null);
-  const [branchB, setBranchB] = useState(null);
-  const [showPicker, setShowPicker] = useState(null); // 'A_college'|'A_branch'|'B_college'|'B_branch'
+  const [slots, setSlots] = useState([
+    { id: '1', college: null, branch: null, cutoffs: null },
+    { id: '2', college: null, branch: null, cutoffs: null },
+  ]);
+  const [activeSlotId, setActiveSlotId] = useState(null);
+  const [showPicker, setShowPicker] = useState(null); // 'college' | 'branch' | null
   const [search, setSearch] = useState('');
 
-  const getBranches = (college) => {
+  const getBranchesForCollege = useCallback((college) => {
     if (!college) return [];
     const branches = new Map();
     for (const row of phase1) {
@@ -38,24 +39,19 @@ export default function Comparison() {
       if (code === college.instCode) {
         const bCode = (row['BRANCH CODE'] || row['BRANCHCODE'] || '').trim().toUpperCase();
         const bName = (row['BRANCH NAME'] || row['BRANCH'] || '').trim();
-        if (!branches.has(bCode)) branches.set(bCode, { branchCode: bCode, branchName: bName });
+        if (!branches.has(bCode)) {
+          branches.set(bCode, { branchCode: bCode, branchName: bName });
+        }
       }
     }
     return Array.from(branches.values());
-  };
+  }, [phase1]);
 
-  const branchesA = useMemo(() => getBranches(collegeA), [collegeA, phase1]);
-  const branchesB = useMemo(() => getBranches(collegeB), [collegeB, phase1]);
-
-  const cutoffsA = useMemo(() => {
-    if (!collegeA || !branchA) return null;
-    return getAllCutoffs({ instCode: collegeA.instCode, branchCode: branchA.branchCode, indexes });
-  }, [collegeA, branchA, indexes]);
-
-  const cutoffsB = useMemo(() => {
-    if (!collegeB || !branchB) return null;
-    return getAllCutoffs({ instCode: collegeB.instCode, branchCode: branchB.branchCode, indexes });
-  }, [collegeB, branchB, indexes]);
+  const activeSlot = slots.find(s => s.id === activeSlotId);
+  const activeBranches = useMemo(() => {
+    if (!activeSlot || !activeSlot.college) return [];
+    return getBranchesForCollege(activeSlot.college);
+  }, [activeSlot, getBranchesForCollege]);
 
   const filteredColleges = useMemo(() => {
     if (!search.trim()) return colleges.slice(0, 40);
@@ -65,20 +61,61 @@ export default function Comparison() {
     ).slice(0, 40);
   }, [search, colleges]);
 
-  const canCompare = cutoffsA && cutoffsB;
+  const configuredSlots = useMemo(() => {
+    return slots.filter(s => s.college && s.branch && s.cutoffs);
+  }, [slots]);
+
+  const canCompare = configuredSlots.length >= 2;
 
   const getPickerData = () => {
-    if (showPicker === 'A_branch') return branchesA;
-    if (showPicker === 'B_branch') return branchesB;
+    if (showPicker === 'branch') return activeBranches;
     return filteredColleges;
   };
 
   const handlePickerSelect = (item) => {
-    if (showPicker === 'A_college') { setCollegeA(item); setBranchA(null); }
-    if (showPicker === 'B_college') { setCollegeB(item); setBranchB(null); }
-    if (showPicker === 'A_branch') setBranchA(item);
-    if (showPicker === 'B_branch') setBranchB(item);
+    if (!activeSlotId || !showPicker) return;
+
+    setSlots(current =>
+      current.map(s => {
+        if (s.id !== activeSlotId) return s;
+
+        if (showPicker === 'college') {
+          return { ...s, college: item, branch: null, cutoffs: null };
+        } else {
+          const cutoffs = getAllCutoffs({
+            instCode: s.college.instCode,
+            branchCode: item.branchCode,
+            indexes,
+          });
+          return { ...s, branch: item, cutoffs };
+        }
+      })
+    );
+
     setShowPicker(null);
+    setActiveSlotId(null);
+  };
+
+  const handleAddSlot = () => {
+    if (slots.length >= 4) {
+      Alert.alert('Limit Reached', 'You can compare at most 4 colleges at once.');
+      return;
+    }
+    const nextId = (Math.max(...slots.map(s => parseInt(s.id))) + 1).toString();
+    setSlots(current => [
+      ...current,
+      { id: nextId, college: null, branch: null, cutoffs: null },
+    ]);
+  };
+
+  const handleRemoveSlot = (id) => {
+    if (slots.length <= 2) {
+      setSlots(current =>
+        current.map(s => (s.id === id ? { ...s, college: null, branch: null, cutoffs: null } : s))
+      );
+    } else {
+      setSlots(current => current.filter(s => s.id !== id));
+    }
   };
 
   return (
@@ -93,113 +130,164 @@ export default function Comparison() {
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-          {/* College A */}
-          <GlassCard style={styles.pickerCard} variant="elevated">
-            <Text style={[styles.pickerLabel, { color: '#3b66ff' }]}>COLLEGE A</Text>
-            <TouchableOpacity
-              onPress={() => { setShowPicker('A_college'); setSearch(''); }}
-              style={[styles.picker, { borderColor: theme.border, backgroundColor: theme.inputBg }]}
-            >
-              <Text style={[styles.pickerText, { color: collegeA ? theme.text : theme.textMuted }]} numberOfLines={1}>
-                {collegeA ? collegeA.name : 'Select College'}
-              </Text>
-              <Ionicons name="chevron-down" size={16} color={theme.textMuted} />
-            </TouchableOpacity>
-            {collegeA && (
-              <TouchableOpacity
-                onPress={() => setShowPicker('A_branch')}
-                style={[styles.picker, { borderColor: theme.border, backgroundColor: theme.inputBg }]}
-              >
-                <Text style={[styles.pickerText, { color: branchA ? theme.text : theme.textMuted }]} numberOfLines={1}>
-                  {branchA ? branchA.branchName : 'Select Branch'}
-                </Text>
-                <Ionicons name="chevron-down" size={16} color={theme.textMuted} />
-              </TouchableOpacity>
-            )}
-          </GlassCard>
+          {/* Slots List */}
+          {slots.map((slot, idx) => (
+            <React.Fragment key={slot.id}>
+              {idx > 0 && (
+                <View style={styles.vsRow}>
+                  <View style={[styles.vsLine, { backgroundColor: theme.border }]} />
+                  <View style={[styles.vsBadge, { backgroundColor: theme.bgElevated, borderColor: theme.border }]}>
+                    <Text style={[styles.vsText, { color: theme.textSecondary }]}>VS</Text>
+                  </View>
+                  <View style={[styles.vsLine, { backgroundColor: theme.border }]} />
+                </View>
+              )}
+              
+              <GlassCard style={styles.pickerCard} variant="elevated">
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <Text style={[styles.pickerLabel, { color: idx === 0 ? '#3b66ff' : idx === 1 ? '#7C3AED' : idx === 2 ? '#EC4899' : '#F59E0B' }]}>
+                    COLLEGE {idx + 1}
+                  </Text>
+                  {(slots.length > 2 || slot.college) && (
+                    <TouchableOpacity onPress={() => handleRemoveSlot(slot.id)}>
+                      <Ionicons name="close-circle-outline" size={20} color="#F43F5E" />
+                    </TouchableOpacity>
+                  )}
+                </View>
+                
+                <TouchableOpacity
+                  onPress={() => { setActiveSlotId(slot.id); setShowPicker('college'); setSearch(''); }}
+                  style={[styles.picker, { borderColor: theme.border, backgroundColor: theme.inputBg }]}
+                >
+                  <Text style={[styles.pickerText, { color: slot.college ? theme.text : theme.textMuted }]} numberOfLines={1}>
+                    {slot.college ? slot.college.name : 'Select College'}
+                  </Text>
+                  <Ionicons name="chevron-down" size={16} color={theme.textMuted} />
+                </TouchableOpacity>
+                
+                {slot.college && (
+                  <TouchableOpacity
+                    onPress={() => { setActiveSlotId(slot.id); setShowPicker('branch'); }}
+                    style={[styles.picker, { borderColor: theme.border, backgroundColor: theme.inputBg, marginBottom: 4 }]}
+                  >
+                    <Text style={[styles.pickerText, { color: slot.branch ? theme.text : theme.textMuted }]} numberOfLines={1}>
+                      {slot.branch ? slot.branch.branchName : 'Select Branch'}
+                    </Text>
+                    <Ionicons name="chevron-down" size={16} color={theme.textMuted} />
+                  </TouchableOpacity>
+                )}
+              </GlassCard>
+            </React.Fragment>
+          ))}
 
-          {/* VS Divider */}
-          <View style={styles.vsRow}>
-            <View style={[styles.vsLine, { backgroundColor: theme.border }]} />
-            <View style={[styles.vsBadge, { backgroundColor: theme.bgElevated, borderColor: theme.border }]}>
-              <Text style={[styles.vsText, { color: theme.textSecondary }]}>VS</Text>
-            </View>
-            <View style={[styles.vsLine, { backgroundColor: theme.border }]} />
-          </View>
-
-          {/* College B */}
-          <GlassCard style={styles.pickerCard} variant="elevated">
-            <Text style={[styles.pickerLabel, { color: '#7C3AED' }]}>COLLEGE B</Text>
+          {/* Add Slot Button */}
+          {slots.length < 4 && (
             <TouchableOpacity
-              onPress={() => { setShowPicker('B_college'); setSearch(''); }}
-              style={[styles.picker, { borderColor: theme.border, backgroundColor: theme.inputBg }]}
+              onPress={handleAddSlot}
+              style={[
+                styles.picker,
+                {
+                  borderColor: theme.colors.primary + '50',
+                  borderStyle: 'dashed',
+                  borderWidth: 1.5,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: 16,
+                  marginTop: 12,
+                  marginBottom: 10,
+                  flexDirection: 'row',
+                  gap: 8,
+                }
+              ]}
             >
-              <Text style={[styles.pickerText, { color: collegeB ? theme.text : theme.textMuted }]} numberOfLines={1}>
-                {collegeB ? collegeB.name : 'Select College'}
-              </Text>
-              <Ionicons name="chevron-down" size={16} color={theme.textMuted} />
+              <Ionicons name="add-circle" size={20} color={theme.colors.primary} />
+              <Text style={{ color: theme.colors.primary, fontWeight: '700' }}>Add College to Compare</Text>
             </TouchableOpacity>
-            {collegeB && (
-              <TouchableOpacity
-                onPress={() => setShowPicker('B_branch')}
-                style={[styles.picker, { borderColor: theme.border, backgroundColor: theme.inputBg }]}
-              >
-                <Text style={[styles.pickerText, { color: branchB ? theme.text : theme.textMuted }]} numberOfLines={1}>
-                  {branchB ? branchB.branchName : 'Select Branch'}
-                </Text>
-                <Ionicons name="chevron-down" size={16} color={theme.textMuted} />
-              </TouchableOpacity>
-            )}
-          </GlassCard>
+          )}
 
           {/* Comparison Table */}
           {canCompare && (
             <View style={styles.compareSection}>
               <Text style={[styles.sectionTitle, { color: theme.text }]}>Cutoff Comparison (Phase 1)</Text>
-              <GlassCard noPadding>
-                {/* Header */}
-                <View style={[styles.tableHeader, { backgroundColor: theme.glass }]}>
-                  <Text style={[styles.tableHeaderText, { color: theme.textMuted, flex: 1.2 }]}>Category</Text>
-                  <Text style={[styles.tableHeaderText, { color: '#3b66ff', flex: 1 }]}>College A</Text>
-                  <Text style={[styles.tableHeaderText, { color: '#7C3AED', flex: 1 }]}>College B</Text>
-                </View>
-                {CATEGORY_COLUMNS.map(col => {
-                  const valA = cutoffsA?.phase1?.[col];
-                  const valB = cutoffsB?.phase1?.[col];
-                  if (valA == null && valB == null) return null;
-                  const better = valA && valB ? (valA >= valB ? 'A' : 'B') : null;
-                  return (
-                    <View key={col} style={[styles.tableRow, { borderTopColor: theme.border }]}>
-                      <Text style={[styles.catText, { color: theme.textSecondary, flex: 1.2 }]}>{col}</Text>
-                      <Text style={[styles.valText, {
-                        color: better === 'A' ? '#10B981' : theme.text, flex: 1,
-                        fontWeight: better === 'A' ? '800' : '600',
-                      }]}>{valA ? formatRank(valA) : '—'}</Text>
-                      <Text style={[styles.valText, {
-                        color: better === 'B' ? '#10B981' : theme.text, flex: 1,
-                        fontWeight: better === 'B' ? '800' : '600',
-                      }]}>{valB ? formatRank(valB) : '—'}</Text>
-                    </View>
-                  );
-                })}
-              </GlassCard>
+              
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 20 }}>
+                <GlassCard noPadding style={{ minWidth: 320 }}>
+                  {/* Header */}
+                  <View style={[styles.tableHeader, { backgroundColor: theme.glass }]}>
+                    <Text style={[styles.tableHeaderText, { color: theme.textMuted, width: 100 }]}>Category</Text>
+                    {configuredSlots.map(slot => (
+                      <Text key={slot.id} style={[styles.tableHeaderText, { color: theme.colors.primary, width: 110, textAlign: 'center' }]} numberOfLines={1}>
+                        {slot.college.instCode} - {slot.branch.branchCode}
+                      </Text>
+                    ))}
+                  </View>
 
-              {/* College Info */}
-              <Text style={[styles.sectionTitle, { color: theme.text, marginTop: 20 }]}>College Details</Text>
-              <View style={styles.detailsRow}>
-                {[
-                  { college: collegeA, branch: branchA, color: '#3b66ff', label: 'A' },
-                  { college: collegeB, branch: branchB, color: '#7C3AED', label: 'B' },
-                ].map(({ college, branch, color, label }) => (
-                  <GlassCard key={label} style={styles.detailCard}>
-                    <Badge label={label} variant="primary" small />
-                    <Text style={[styles.detailName, { color: theme.text }]} numberOfLines={2}>{college.name}</Text>
-                    <Text style={[styles.detailSub, { color: theme.textMuted }]}>{college.instCode}</Text>
-                    <Text style={[styles.detailSub, { color: theme.textMuted }]}>{college.place || college.district}</Text>
-                    <Text style={[styles.detailSub, { color: theme.textSecondary }]}>{branch.branchName}</Text>
-                  </GlassCard>
-                ))}
-              </View>
+                  {/* Rows */}
+                  {CATEGORY_COLUMNS.map(col => {
+                    const hasData = configuredSlots.some(s => s.cutoffs?.phase1?.[col] != null);
+                    if (!hasData) return null;
+
+                    let minRank = Infinity;
+                    let bestSlotId = null;
+
+                    configuredSlots.forEach(s => {
+                      const val = s.cutoffs?.phase1?.[col];
+                      if (val != null && val < minRank) {
+                        minRank = val;
+                        bestSlotId = s.id;
+                      }
+                    });
+
+                    return (
+                      <View key={col} style={[styles.tableRow, { borderTopColor: theme.border }]}>
+                        <Text style={[styles.catText, { color: theme.textSecondary, width: 100 }]}>{col}</Text>
+                        {configuredSlots.map(slot => {
+                          const val = slot.cutoffs?.phase1?.[col];
+                          const isBest = slot.id === bestSlotId && minRank !== Infinity;
+                          return (
+                            <Text
+                              key={slot.id}
+                              style={[
+                                styles.valText,
+                                {
+                                  width: 110,
+                                  textAlign: 'center',
+                                  color: isBest ? '#10B981' : theme.text,
+                                  fontWeight: isBest ? '800' : '600',
+                                }
+                              ]}
+                            >
+                              {val ? formatRank(val) : '—'}
+                            </Text>
+                          );
+                        })}
+                      </View>
+                    );
+                  })}
+                </GlassCard>
+              </ScrollView>
+
+              {/* College Details cards */}
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>College Details</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 20 }}>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  {configuredSlots.map((slot, idx) => (
+                    <GlassCard key={slot.id} style={[styles.detailCard, { width: 180 }]}>
+                      <Badge label={`College ${idx + 1}`} variant="primary" small />
+                      <Text style={[styles.detailName, { color: theme.text }]} numberOfLines={2}>
+                        {slot.college.name}
+                      </Text>
+                      <Text style={[styles.detailSub, { color: theme.textMuted }]}>{slot.college.instCode}</Text>
+                      <Text style={[styles.detailSub, { color: theme.textMuted }]}>
+                        {slot.college.place || slot.college.district}
+                      </Text>
+                      <Text style={[styles.detailSub, { color: theme.textSecondary }]} numberOfLines={1}>
+                        {slot.branch.branchName}
+                      </Text>
+                    </GlassCard>
+                  ))}
+                </View>
+              </ScrollView>
             </View>
           )}
         </ScrollView>
@@ -211,13 +299,13 @@ export default function Comparison() {
               <SafeAreaView style={{ flex: 1 }}>
                 <View style={styles.modalHeader}>
                   <Text style={[styles.modalTitle, { color: theme.text }]}>
-                    {showPicker?.includes('college') ? 'Select College' : 'Select Branch'}
+                    {showPicker === 'college' ? 'Select College' : 'Select Branch'}
                   </Text>
-                  <TouchableOpacity onPress={() => setShowPicker(null)}>
+                  <TouchableOpacity onPress={() => { setShowPicker(null); setActiveSlotId(null); }}>
                     <Ionicons name="close" size={24} color={theme.textSecondary} />
                   </TouchableOpacity>
                 </View>
-                {showPicker?.includes('college') && (
+                {showPicker === 'college' && (
                   <SearchBar value={search} onChangeText={setSearch} placeholder="Search..." style={{ marginHorizontal: 20, marginBottom: 10 }} />
                 )}
                 <FlatList
