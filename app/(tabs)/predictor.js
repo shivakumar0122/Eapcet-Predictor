@@ -20,8 +20,9 @@ import { WebOptionItem } from '../../src/components/predictor/WebOptionItem';
 import DraggableFlatList, { ScaleDecorator } from 'react-native-draggable-flatlist';
 import { CATEGORIES, GENDERS } from '../../src/constants/categories';
 import { runFullSimulation } from '../../src/engine/counselingEngine';
-import { predictConfidence } from '../../src/engine/mlEngine';
-import { getCutoffKey } from '../../src/utils/rankUtils';
+import { predictConfidence, rankCollegesForOptimizer } from '../../src/engine/mlEngine';
+import { getCutoffKey, normalizeString } from '../../src/utils/rankUtils';
+import { Badge } from '../../src/components/ui/Badge';
 
 export default function Predictor() {
   const { theme } = useTheme();
@@ -56,10 +57,8 @@ export default function Predictor() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCollege, setSelectedCollege] = useState(null);
 
-  // Filter colleges that are supported
-  const supportedColleges = useMemo(() => {
-    return colleges.filter(c => c.isSupported);
-  }, [colleges]);
+  const [showAutoGenModal, setShowAutoGenModal] = useState(false);
+  const [autoGenOptions, setAutoGenOptions] = useState([]);
 
   // Available college+branch combos for adding
   const availableOptions = useMemo(() => {
@@ -78,28 +77,31 @@ export default function Predictor() {
       }));
   }, [selectedCollege, phase1]);
 
-  // Search colleges
+  // Search colleges (all colleges, not just supported ones, for transparency)
   const filteredColleges = useMemo(() => {
-    if (!searchQuery.trim()) return supportedColleges.slice(0, 30);
-    const q = searchQuery.toLowerCase();
-    return supportedColleges.filter(c =>
-      c.name.toLowerCase().includes(q) ||
-      c.instCode.toLowerCase().includes(q) ||
-      (c.place && c.place.toLowerCase().includes(q))
-    ).slice(0, 30);
-  }, [searchQuery, supportedColleges]);
+    if (!searchQuery.trim()) return colleges.slice(0, 30);
+    const q = normalizeString(searchQuery);
+    return colleges.filter(c =>
+      normalizeString(c.name).includes(q) ||
+      normalizeString(c.instCode).includes(q) ||
+      (c.place && normalizeString(c.place).includes(q))
+    ).slice(0, 50);
+  }, [searchQuery, colleges]);
 
   const handlePredict = () => {
-    if (!rank || isNaN(parseInt(rank))) {
-      Alert.alert('Enter Rank', 'Please enter a valid EAPCET rank.');
+    const studentRank = parseInt(rank);
+    if (!rank || isNaN(studentRank) || studentRank <= 0) {
+      Alert.alert('Invalid Rank', 'Please enter a valid positive rank (greater than 0).');
+      return;
+    }
+    if (studentRank > 200000) {
+      Alert.alert('Invalid Rank', 'Ranks above 200,000 are not valid for TG EAPCET. Please enter a lower rank.');
       return;
     }
     if (webOptions.length === 0) {
       Alert.alert('Add Options', 'Add at least one web option to predict.');
       return;
     }
-
-    const studentRank = parseInt(rank);
 
     // Run counseling simulation
     const results = runFullSimulation({
@@ -159,6 +161,74 @@ export default function Predictor() {
     });
   };
 
+  const handleAutoGenerate = () => {
+    const studentRank = parseInt(rank);
+    if (!rank || isNaN(studentRank) || studentRank <= 0) {
+      Alert.alert('Enter Rank First', 'Please enter a valid rank to generate tailored options.');
+      return;
+    }
+    if (studentRank > 200000) {
+      Alert.alert('Invalid Rank', 'Ranks above 200,000 are not valid for TG EAPCET.');
+      return;
+    }
+
+    // Run prediction on all phase1 rows
+    const scored = rankCollegesForOptimizer({
+      studentRank,
+      category,
+      gender,
+      rows: phase1,
+      phase: 'phase1',
+    });
+
+    // Take top 6 of each group (Safe, Moderate, Dream)
+    const ambitiousList = (scored.dream || []).slice(0, 6);
+    const moderateList = (scored.moderate || []).slice(0, 6);
+    const safeList = (scored.safe || []).slice(0, 6);
+
+    const generated = [
+      ...ambitiousList.map(item => ({ ...item, typeLabel: 'Ambitious (Dream)', checked: true })),
+      ...moderateList.map(item => ({ ...item, typeLabel: 'Moderate', checked: true })),
+      ...safeList.map(item => ({ ...item, typeLabel: 'Safe', checked: true })),
+    ];
+
+    if (generated.length === 0) {
+      Alert.alert('No Options Found', 'No suitable options were found for your rank and category.');
+      return;
+    }
+
+    setAutoGenOptions(generated);
+    setShowAutoGenModal(true);
+  };
+
+  const toggleAutoGenOption = useCallback((index) => {
+    setAutoGenOptions(current => {
+      const updated = [...current];
+      updated[index] = { ...updated[index], checked: !updated[index].checked };
+      return updated;
+    });
+  }, []);
+
+  const importAutoGenOptions = useCallback(() => {
+    const selected = autoGenOptions.filter(o => o.checked);
+    if (selected.length === 0) {
+      Alert.alert('Select Options', 'Please select at least one option to add.');
+      return;
+    }
+    
+    selected.forEach(item => {
+      addWebOption({
+        instCode: item.instCode,
+        branchCode: item.branchCode,
+        collegeName: item.collegeName,
+        branchName: item.branchName,
+      });
+    });
+
+    setShowAutoGenModal(false);
+    Alert.alert('Success', `${selected.length} options added to your Web Options list in priority order.`);
+  }, [autoGenOptions, addWebOption]);
+
   return (
     <LinearGradient colors={theme.gradientBg} style={styles.container}>
       <SafeAreaView style={styles.safe}>
@@ -201,7 +271,10 @@ export default function Predictor() {
                       borderColor: theme.inputBorder,
                     }]}
                     value={rank}
-                    onChangeText={setRank}
+                    onChangeText={(text) => {
+                      const cleaned = text.replace(/[^0-9]/g, '');
+                      setRank(cleaned);
+                    }}
                     placeholder="Enter your rank (e.g. 5000)"
                     placeholderTextColor={theme.inputPlaceholder}
                     keyboardType="number-pad"
@@ -279,6 +352,13 @@ export default function Predictor() {
                     </Text>
                   </View>
                   <View style={styles.optionActions}>
+                    <TouchableOpacity
+                      onPress={handleAutoGenerate}
+                      style={[styles.addBtn, { marginRight: 4, backgroundColor: theme.colors.primary + '15', borderColor: theme.colors.primary + '40' }]}
+                    >
+                      <Ionicons name="sparkles" size={16} color={theme.colors.primary} />
+                      <Text style={[styles.addBtnText, { color: theme.colors.primary }]}>Auto-Gen</Text>
+                    </TouchableOpacity>
                     {webOptions.length > 0 && (
                       <TouchableOpacity
                         onPress={() => {
@@ -360,9 +440,16 @@ export default function Predictor() {
                           style={[styles.modalItem, { borderBottomColor: theme.border }]}
                         >
                           <View style={styles.modalItemInfo}>
-                            <Text style={[styles.modalItemName, { color: theme.text }]}>{item.name}</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 2 }}>
+                              <Text style={[styles.modalItemName, { color: theme.text }]} numberOfLines={1}>
+                                {item.name}
+                              </Text>
+                              {item.isSupported && (
+                                <Badge label="Verified" variant="primary" small />
+                              )}
+                            </View>
                             <Text style={[styles.modalItemSub, { color: theme.textMuted }]}>
-                              {item.instCode} · {item.place}
+                              {item.instCode} · {item.place} {!item.isSupported && '(Unverified)'}
                             </Text>
                           </View>
                           <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
@@ -429,6 +516,74 @@ export default function Predictor() {
                     />
                   </>
                 )}
+              </SafeAreaView>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Smart Auto-Gen Options Modal */}
+        <Modal visible={showAutoGenModal} animationType="slide" transparent>
+          <View style={[styles.modalOverlay, { backgroundColor: 'rgba(0,0,0,0.7)' }]}>
+            <View style={[styles.modalContent, { backgroundColor: theme.bg, height: '80%' }]}>
+              <SafeAreaView style={{ flex: 1 }}>
+                {/* Modal Header */}
+                <View style={styles.modalHeader}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={[styles.modalTitle, { color: theme.text }]}>Smart Recommendations</Text>
+                    <Text style={{ fontSize: 12, color: theme.textSecondary, marginTop: 2 }}>
+                      Priority sequence (Ambitious ➔ Moderate ➔ Safe)
+                    </Text>
+                  </View>
+                  <TouchableOpacity onPress={() => setShowAutoGenModal(false)}>
+                    <Ionicons name="close" size={24} color={theme.textSecondary} />
+                  </TouchableOpacity>
+                </View>
+
+                <FlatList
+                  data={autoGenOptions}
+                  keyExtractor={(item, idx) => `${item.instCode}__${item.branchCode}__${idx}`}
+                  style={styles.modalList}
+                  renderItem={({ item, index }) => (
+                    <TouchableOpacity
+                      onPress={() => toggleAutoGenOption(index)}
+                      style={[styles.modalItem, { borderBottomColor: theme.border }]}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                        <Ionicons
+                          name={item.checked ? 'checkbox' : 'square-outline'}
+                          size={22}
+                          color={item.checked ? theme.colors.primary : theme.textMuted}
+                        />
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <Text style={[styles.modalItemName, { color: theme.text, flexShrink: 1 }]} numberOfLines={1}>
+                              {item.collegeName}
+                            </Text>
+                            <Badge
+                              label={item.typeLabel}
+                              variant={item.typeLabel.includes('Ambitious') ? 'DREAM' : item.typeLabel.toUpperCase()}
+                              small
+                            />
+                          </View>
+                          <Text style={[styles.modalItemSub, { color: theme.textSecondary }]} numberOfLines={1}>
+                            {item.branchCode} · {item.branchName}
+                          </Text>
+                          <Text style={{ fontSize: 11, color: theme.textMuted }}>
+                            Cutoff: {item.cutoffRank?.toLocaleString('en-IN') || '—'} · Confidence: {item.confidence}%
+                          </Text>
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+                  )}
+                  ListFooterComponent={<View style={{ height: 20 }} />}
+                />
+
+                <View style={{ padding: 20, borderTopWidth: 1, borderTopColor: theme.border }}>
+                  <GradientButton
+                    title={`Import ${autoGenOptions.filter(o => o.checked).length} Options`}
+                    onPress={importAutoGenOptions}
+                  />
+                </View>
               </SafeAreaView>
             </View>
           </View>

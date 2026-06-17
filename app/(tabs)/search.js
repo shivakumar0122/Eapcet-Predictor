@@ -1,7 +1,7 @@
 /**
  * College Search Screen — full-text search with filters
  */
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity, FlatList,
 } from 'react-native';
@@ -14,8 +14,9 @@ import { GlassCard } from '../../src/components/ui/GlassCard';
 import { SearchBar } from '../../src/components/ui/SearchBar';
 import { Badge } from '../../src/components/ui/Badge';
 import { getAllCutoffs } from '../../src/engine/counselingEngine';
-import { formatRank } from '../../src/utils/rankUtils';
+import { formatRank, normalizeString } from '../../src/utils/rankUtils';
 import { CATEGORY_COLUMNS } from '../../src/constants/categories';
+import { saveCollege, removeCollege, isCollegeSaved } from '../../src/services/storageService';
 
 const TOP_TEN_COLLEGES = new Set([
   'JNTH', 'OUCE', 'CBIT', 'VJEC', 'VASV',
@@ -27,11 +28,37 @@ export default function Search() {
   const { phase1, colleges, branches, indexes, supportedCodes } = useData();
   const [query, setQuery] = useState('');
   const [selectedEntry, setSelectedEntry] = useState(null);
+  const [isSaved, setIsSaved] = useState(false);
 
-  // Search across college+branch combos
+  useEffect(() => {
+    if (selectedEntry) {
+      isCollegeSaved(selectedEntry.instCode, selectedEntry.branchCode).then(setIsSaved);
+    }
+  }, [selectedEntry]);
+
+  const handleToggleFavorite = async () => {
+    if (!selectedEntry) return;
+    if (isSaved) {
+      await removeCollege(selectedEntry.instCode, selectedEntry.branchCode);
+      setIsSaved(false);
+    } else {
+      await saveCollege({
+        instCode: selectedEntry.instCode,
+        collegeName: selectedEntry.instName,
+        branchCode: selectedEntry.branchCode,
+        branchName: selectedEntry.branchName,
+        place: selectedEntry.place,
+        district: selectedEntry.district,
+        type: selectedEntry.type,
+      });
+      setIsSaved(true);
+    }
+  };
+
+  // Search across college+branch combos (normalized)
   const searchResults = useMemo(() => {
     if (!query.trim() || query.length < 2) return [];
-    const q = query.toLowerCase();
+    const q = normalizeString(query);
     const results = [];
     const seen = new Set();
 
@@ -47,20 +74,20 @@ export default function Search() {
       if (seen.has(key)) continue;
 
       if (
-        instName.toLowerCase().includes(q) ||
-        instCode.toLowerCase().includes(q) ||
-        branchName.toLowerCase().includes(q) ||
-        branchCode.toLowerCase().includes(q) ||
-        place.toLowerCase().includes(q) ||
-        district.toLowerCase().includes(q)
+        normalizeString(instName).includes(q) ||
+        normalizeString(instCode).includes(q) ||
+        normalizeString(branchName).includes(q) ||
+        normalizeString(branchCode).includes(q) ||
+        normalizeString(place).includes(q) ||
+        normalizeString(district).includes(q)
       ) {
         seen.add(key);
         results.push({
           instCode, instName, branchCode, branchName, place, district,
-          isSupported: TOP_TEN_COLLEGES.has(instCode),
+          isSupported: supportedCodes.has(instCode),
           type: (row['COLLEGE TYPE'] || row['TYPE'] || '').trim(),
         });
-        if (results.length >= 50) break;
+        if (results.length >= 80) break;
       }
     }
     return results;
@@ -86,7 +113,13 @@ export default function Search() {
               <Ionicons name="arrow-back" size={24} color={theme.text} />
             </TouchableOpacity>
             <Text style={[styles.headerTitle, { color: theme.text }]}>College Details</Text>
-            <View style={{ width: 24 }} />
+            <TouchableOpacity onPress={handleToggleFavorite}>
+              <Ionicons
+                name={isSaved ? 'heart' : 'heart-outline'}
+                size={24}
+                color={isSaved ? '#F43F5E' : theme.text}
+              />
+            </TouchableOpacity>
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>

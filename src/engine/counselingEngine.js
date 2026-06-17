@@ -75,6 +75,7 @@ export function simulateCounseling({ studentRank, category, gender, webOptions, 
       allocatedOption = {
         ...option,
         cutoffRank,
+        studentRank,
         row,
       };
       optionResults.push({

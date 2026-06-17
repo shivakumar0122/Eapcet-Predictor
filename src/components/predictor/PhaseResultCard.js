@@ -2,7 +2,7 @@
  * PhaseResultCard — shows prediction result for a single phase
  */
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
@@ -10,7 +10,7 @@ import { Badge } from '../ui/Badge';
 import { ConfidenceBar } from '../ui/ConfidenceBar';
 import { formatRank } from '../../utils/rankUtils';
 
-export function PhaseResultCard({ phaseLabel, result, mlResult, style }) {
+export function PhaseResultCard({ phaseLabel, result, mlResult, onToggleFavorite, isFavorite, style }) {
   const { theme } = useTheme();
 
   const allocated = result?.allocated;
@@ -46,9 +46,20 @@ export function PhaseResultCard({ phaseLabel, result, mlResult, style }) {
       {allocated && option ? (
         <>
           {/* Allocated College */}
-          <Text style={[styles.collegeName, { color: theme.text }]} numberOfLines={2}>
-            {option.collegeName}
-          </Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+            <Text style={[styles.collegeName, { color: theme.text, flex: 1 }]} numberOfLines={2}>
+              {option.collegeName}
+            </Text>
+            {onToggleFavorite && (
+              <TouchableOpacity onPress={() => onToggleFavorite(option)} style={{ padding: 4 }}>
+                <Ionicons
+                  name={isFavorite ? 'heart' : 'heart-outline'}
+                  size={22}
+                  color={isFavorite ? '#F43F5E' : theme.textMuted}
+                />
+              </TouchableOpacity>
+            )}
+          </View>
           <Text style={[styles.branchName, { color: theme.textSecondary }]} numberOfLines={1}>
             {option.branchName}
           </Text>

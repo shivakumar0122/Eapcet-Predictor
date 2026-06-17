@@ -1,9 +1,6 @@
-/**
- * Web Options Optimizer — DREAM / MODERATE / SAFE classification
- */
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, TextInput, TouchableOpacity, FlatList,
+  View, Text, ScrollView, StyleSheet, TextInput, TouchableOpacity, FlatList, Alert, Modal,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,12 +13,12 @@ import { Badge } from '../../src/components/ui/Badge';
 import { ConfidenceBar } from '../../src/components/ui/ConfidenceBar';
 import { CATEGORIES, GENDERS } from '../../src/constants/categories';
 import { rankCollegesForOptimizer } from '../../src/engine/mlEngine';
-import { filterBySupportedColleges } from '../../src/utils/xlsxParser';
-import { formatRank } from '../../src/utils/rankUtils';
+import { saveCollege, removeCollege, getSavedColleges } from '../../src/services/storageService';
+import { formatRank, normalizeString } from '../../src/utils/rankUtils';
 
 export default function Optimizer() {
   const { theme } = useTheme();
-  const { phase1, supportedCodes } = useData();
+  const { phase1, supportedCodes, branches } = useData();
 
   const [rank, setRank] = useState('');
   const [category, setCategory] = useState('OC');
@@ -29,13 +26,71 @@ export default function Optimizer() {
   const [results, setResults] = useState(null);
   const [activeTab, setActiveTab] = useState('safe');
 
+  const [selectedBranches, setSelectedBranches] = useState([]);
+  const [showBranchModal, setShowBranchModal] = useState(false);
+  const [savedColleges, setSavedColleges] = useState([]);
+
+  const loadSavedColleges = useCallback(async () => {
+    const cols = await getSavedColleges();
+    setSavedColleges(cols);
+  }, []);
+
+  useEffect(() => {
+    loadSavedColleges();
+  }, [loadSavedColleges]);
+
+  useEffect(() => {
+    if (branches && branches.length > 0 && selectedBranches.length === 0) {
+      setSelectedBranches(branches.map(b => b.branchCode));
+    }
+  }, [branches]);
+
+  const isFavorite = useCallback((instCode, branchCode) => {
+    return savedColleges.some(c => c.instCode === instCode && c.branchCode === branchCode);
+  }, [savedColleges]);
+
+  const handleToggleFavorite = async (item) => {
+    const fav = isFavorite(item.instCode, item.branchCode);
+    if (fav) {
+      await removeCollege(item.instCode, item.branchCode);
+    } else {
+      await saveCollege({
+        instCode: item.instCode,
+        collegeName: item.collegeName,
+        branchCode: item.branchCode,
+        branchName: item.branchName,
+        place: item.place,
+        district: item.district,
+      });
+    }
+    loadSavedColleges();
+  };
+
   const supportedPhase1 = useMemo(() => {
-    return filterBySupportedColleges(phase1, supportedCodes);
-  }, [phase1, supportedCodes]);
+    let filtered = phase1;
+    if (selectedBranches.length > 0) {
+      filtered = phase1.filter(row => {
+        const bCode = (row['BRANCH CODE'] || row['BRANCHCODE'] || '').trim().toUpperCase();
+        return selectedBranches.includes(bCode);
+      });
+    }
+    return filtered;
+  }, [phase1, selectedBranches]);
 
   const handleOptimize = () => {
-    if (!rank || isNaN(parseInt(rank))) return;
     const studentRank = parseInt(rank);
+    if (!rank || isNaN(studentRank) || studentRank <= 0) {
+      Alert.alert('Invalid Rank', 'Please enter a valid positive rank (greater than 0).');
+      return;
+    }
+    if (studentRank > 200000) {
+      Alert.alert('Invalid Rank', 'Ranks above 200,000 are not valid for TG EAPCET. Please enter a lower rank.');
+      return;
+    }
+    if (selectedBranches.length === 0) {
+      Alert.alert('Select Branches', 'Please select at least one branch to optimize.');
+      return;
+    }
     const scored = rankCollegesForOptimizer({
       studentRank,
       category,
@@ -71,7 +126,10 @@ export default function Optimizer() {
                 color: theme.text, backgroundColor: theme.inputBg, borderColor: theme.inputBorder,
               }]}
               value={rank}
-              onChangeText={setRank}
+              onChangeText={(text) => {
+                const cleaned = text.replace(/[^0-9]/g, '');
+                setRank(cleaned);
+              }}
               placeholder="Enter rank"
               placeholderTextColor={theme.inputPlaceholder}
               keyboardType="number-pad"
@@ -122,6 +180,26 @@ export default function Optimizer() {
             </View>
           </GlassCard>
 
+          {/* Branch Selector */}
+          <GlassCard style={styles.section}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.label, { color: theme.textMuted, marginBottom: 4 }]}>BRANCHES</Text>
+                <Text style={{ fontSize: 13, color: theme.textSecondary }}>
+                  {selectedBranches.length === branches.length
+                    ? 'All Branches Selected'
+                    : `${selectedBranches.length} of ${branches.length} Selected`}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setShowBranchModal(true)}
+                style={[styles.chip, { marginVertical: 0, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: theme.colors.primary + '15', borderColor: theme.colors.primary }]}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.colors.primary }}>Filter</Text>
+              </TouchableOpacity>
+            </View>
+          </GlassCard>
+
           <GradientButton title="⚡ Analyze Options" onPress={handleOptimize} disabled={!rank} />
 
           {/* Results */}
@@ -161,17 +239,31 @@ export default function Optimizer() {
                     <GlassCard key={`${item.instCode}__${item.branchCode}__${i}`} style={styles.resultCard}>
                       <View style={styles.resultHeader}>
                         <View style={styles.resultInfo}>
-                          <Text style={[styles.resultName, { color: theme.text }]} numberOfLines={1}>
-                            {item.collegeName}
-                          </Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 2 }}>
+                            <Text style={[styles.resultName, { color: theme.text, flexShrink: 1 }]} numberOfLines={1}>
+                              {item.collegeName}
+                            </Text>
+                            {supportedCodes.has(item.instCode) && (
+                              <Badge label="Verified" variant="primary" small />
+                            )}
+                          </View>
                           <Text style={[styles.resultBranch, { color: theme.textSecondary }]} numberOfLines={1}>
                             <Text style={{ fontWeight: '700' }}>{item.branchCode}</Text> — {item.branchName}
                           </Text>
                           <Text style={[styles.resultMeta, { color: theme.textMuted }]}>
-                            {item.instCode} · {item.district}
+                            {item.instCode} · {item.district} {!supportedCodes.has(item.instCode) && '(Unverified)'}
                           </Text>
                         </View>
-                        <Badge label={item.label} variant={item.label} />
+                        <View style={{ alignItems: 'flex-end', gap: 10 }}>
+                          <TouchableOpacity onPress={() => handleToggleFavorite(item)}>
+                            <Ionicons
+                              name={isFavorite(item.instCode, item.branchCode) ? 'heart' : 'heart-outline'}
+                              size={22}
+                              color={isFavorite(item.instCode, item.branchCode) ? '#F43F5E' : theme.textMuted}
+                            />
+                          </TouchableOpacity>
+                          <Badge label={item.label} variant={item.label} />
+                        </View>
                       </View>
                       <View style={styles.resultStats}>
                         <View style={styles.resultStat}>
@@ -193,6 +285,87 @@ export default function Optimizer() {
             </>
           )}
         </ScrollView>
+
+        {/* Branch Selector Modal */}
+        <Modal visible={showBranchModal} animationType="slide" transparent>
+          <View style={[styles.modalOverlay, { backgroundColor: 'rgba(0,0,0,0.7)' }]}>
+            <View style={[styles.modalContent, { backgroundColor: theme.bg, height: '75%' }]}>
+              <SafeAreaView style={{ flex: 1 }}>
+                <View style={styles.modalHeader}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={[styles.modalTitle, { color: theme.text }]}>Select Branches</Text>
+                    <Text style={{ fontSize: 12, color: theme.textSecondary, marginTop: 2 }}>
+                      Analyze only selected branch options
+                    </Text>
+                  </View>
+                  <TouchableOpacity onPress={() => setShowBranchModal(false)}>
+                    <Ionicons name="close" size={24} color={theme.textSecondary} />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Select All / Clear All buttons */}
+                <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 20, marginBottom: 12 }}>
+                  <TouchableOpacity
+                    onPress={() => setSelectedBranches(branches.map(b => b.branchCode))}
+                    style={[styles.chip, { flex: 1, alignItems: 'center', justifyContent: 'center' }]}
+                  >
+                    <Text style={[styles.chipText, { color: theme.textSecondary }]}>Select All</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setSelectedBranches([])}
+                    style={[styles.chip, { flex: 1, alignItems: 'center', justifyContent: 'center' }]}
+                  >
+                    <Text style={[styles.chipText, { color: theme.textSecondary }]}>Clear All</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <FlatList
+                  data={branches}
+                  keyExtractor={item => item.branchCode}
+                  style={styles.modalList}
+                  renderItem={({ item }) => {
+                    const isSelected = selectedBranches.includes(item.branchCode);
+                    return (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setSelectedBranches(current =>
+                            isSelected
+                              ? current.filter(c => c !== item.branchCode)
+                              : [...current, item.branchCode]
+                          );
+                        }}
+                        style={[styles.modalItem, { borderBottomColor: theme.border }]}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                          <Ionicons
+                            name={isSelected ? 'checkbox' : 'square-outline'}
+                            size={20}
+                            color={isSelected ? theme.colors.primary : theme.textMuted}
+                          />
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.modalItemName, { color: theme.text }]}>
+                              {item.branchName}
+                            </Text>
+                            <Text style={[styles.modalItemSub, { color: theme.textMuted }]}>
+                              {item.branchCode}
+                            </Text>
+                          </View>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  }}
+                />
+
+                <View style={{ padding: 20, borderTopWidth: 1, borderTopColor: theme.border }}>
+                  <GradientButton
+                    title="Done"
+                    onPress={() => setShowBranchModal(false)}
+                  />
+                </View>
+              </SafeAreaView>
+            </View>
+          </View>
+        </Modal>
       </SafeAreaView>
     </LinearGradient>
   );

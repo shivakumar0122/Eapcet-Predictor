@@ -104,10 +104,13 @@ export default function Settings() {
                 { label: 'Phase 1 Entries', value: stats.phase1Rows },
                 { label: 'Phase 2 Entries', value: stats.phase2Rows },
                 { label: 'Final Phase Entries', value: stats.finalRows },
+                { label: 'Dataset Year', value: APP_CONFIG.datasetYear || 2025 },
+                { label: 'Dataset Version', value: APP_CONFIG.datasetVersion || '1.0.4' },
+                { label: 'Last Updated', value: APP_CONFIG.datasetLastUpdated || 'June 2026' },
               ].map(item => (
                 <View key={item.label} style={styles.statRow}>
                   <Text style={[styles.statLabel, { color: theme.textSecondary }]}>{item.label}</Text>
-                  <Text style={[styles.statValue, { color: theme.text }]}>{item.value.toLocaleString()}</Text>
+                  <Text style={[styles.statValue, { color: theme.text }]}>{item.value ? item.value.toLocaleString() : 'N/A'}</Text>
                 </View>
               ))}
             </GlassCard>

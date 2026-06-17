@@ -74,10 +74,10 @@ export async function loadAllData(onProgress) {
     let phase2 = rawPhase2.map(normalizeCutoffRow);
     let finalphase = rawFinal.map(normalizeCutoffRow);
 
-    // Filter to strictly keep only supported colleges
-    phase1 = filterBySupportedColleges(phase1, supportedCodes);
-    phase2 = filterBySupportedColleges(phase2, supportedCodes);
-    finalphase = filterBySupportedColleges(finalphase, supportedCodes);
+    // Keep all colleges for full transparency (do not filter out)
+    // phase1 = filterBySupportedColleges(phase1, supportedCodes);
+    // phase2 = filterBySupportedColleges(phase2, supportedCodes);
+    // finalphase = filterBySupportedColleges(finalphase, supportedCodes);
 
     onProgress?.('Caching data...', 80);
     await Promise.all([

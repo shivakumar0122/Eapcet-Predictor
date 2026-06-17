@@ -1,7 +1,7 @@
 /**
  * Results Screen — shows prediction results for all phases
  */
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert,
 } from 'react-native';
@@ -15,13 +15,43 @@ import { GlassCard } from '../src/components/ui/GlassCard';
 import { Badge } from '../src/components/ui/Badge';
 import { ConfidenceBar } from '../src/components/ui/ConfidenceBar';
 import { GradientButton } from '../src/components/ui/GradientButton';
-import { savePrediction } from '../src/services/storageService';
+import { savePrediction, saveCollege, removeCollege, getSavedColleges } from '../src/services/storageService';
 import { formatRank } from '../src/utils/rankUtils';
 
 export default function Results() {
   const { theme } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams();
+
+  const [savedColleges, setSavedColleges] = useState([]);
+
+  const loadSavedColleges = useCallback(async () => {
+    const cols = await getSavedColleges();
+    setSavedColleges(cols);
+  }, []);
+
+  useEffect(() => {
+    loadSavedColleges();
+  }, [loadSavedColleges]);
+
+  const isFavorite = useCallback((instCode, branchCode) => {
+    return savedColleges.some(c => c.instCode === instCode && c.branchCode === branchCode);
+  }, [savedColleges]);
+
+  const handleToggleFavorite = async (item) => {
+    const fav = isFavorite(item.instCode, item.branchCode);
+    if (fav) {
+      await removeCollege(item.instCode, item.branchCode);
+    } else {
+      await saveCollege({
+        instCode: item.instCode,
+        collegeName: item.collegeName || item.instName,
+        branchCode: item.branchCode,
+        branchName: item.branchName,
+      });
+    }
+    loadSavedColleges();
+  };
 
   const results = useMemo(() => {
     try {
@@ -109,16 +139,22 @@ export default function Results() {
             phaseLabel="Phase 1"
             result={phase1}
             mlResult={phase1?.allocatedMl}
+            onToggleFavorite={handleToggleFavorite}
+            isFavorite={phase1?.allocatedOption ? isFavorite(phase1.allocatedOption.instCode, phase1.allocatedOption.branchCode) : false}
           />
           <PhaseResultCard
             phaseLabel="Phase 2"
             result={phase2}
             mlResult={phase2?.allocatedMl}
+            onToggleFavorite={handleToggleFavorite}
+            isFavorite={phase2?.allocatedOption ? isFavorite(phase2.allocatedOption.instCode, phase2.allocatedOption.branchCode) : false}
           />
           <PhaseResultCard
             phaseLabel="Special Round"
             result={finalphase}
             mlResult={finalphase?.allocatedMl}
+            onToggleFavorite={handleToggleFavorite}
+            isFavorite={finalphase?.allocatedOption ? isFavorite(finalphase.allocatedOption.instCode, finalphase.allocatedOption.branchCode) : false}
           />
 
           {/* Option Analysis */}
@@ -143,6 +179,15 @@ export default function Results() {
                       {opt.branchName}
                     </Text>
                   </View>
+                  {opt.status !== 'SKIPPED' && opt.status !== 'NOT_FOUND' && (
+                    <TouchableOpacity onPress={() => handleToggleFavorite(opt)} style={{ paddingHorizontal: 6 }}>
+                      <Ionicons
+                        name={isFavorite(opt.instCode, opt.branchCode) ? 'heart' : 'heart-outline'}
+                        size={20}
+                        color={isFavorite(opt.instCode, opt.branchCode) ? '#F43F5E' : theme.textMuted}
+                      />
+                    </TouchableOpacity>
+                  )}
                   <View style={styles.optionRight}>
                     {opt.cutoffRank && (
                       <Text style={[styles.optionCutoff, { color: theme.textSecondary }]}>
@@ -166,6 +211,19 @@ export default function Results() {
                 </Text>
               </View>
             )}
+          </GlassCard>
+
+          {/* Disclaimer */}
+          <GlassCard style={{ marginTop: 20 }} variant="surface">
+            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+              <Ionicons name="information-circle" size={20} color={theme.colors.primary} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: theme.text, marginBottom: 4 }}>Disclaimer</Text>
+                <Text style={{ fontSize: 12, color: theme.textSecondary, lineHeight: 18 }}>
+                  This data is extracted from past year cutoffs and should be used only as a reference. Actual admissions may vary due to factors such as fee structures, seat availability, category-wise changes, reservation policies, and other counselling-related factors.
+                </Text>
+              </View>
+            </View>
           </GlassCard>
 
           {/* Save Button */}

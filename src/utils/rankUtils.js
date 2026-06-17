@@ -118,3 +118,12 @@ export function getCollegeTypeLabel(type) {
   const key = String(type || '').trim().toUpperCase();
   return map[key] || type || 'Unknown';
 }
+
+/**
+ * Normalize a string by removing all whitespace and non-alphanumeric characters and casing
+ */
+export function normalizeString(str) {
+  if (!str) return '';
+  return str.toString().toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+

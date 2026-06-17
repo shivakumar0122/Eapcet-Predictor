@@ -6,10 +6,15 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Text } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { ThemeProvider } from '../src/context/ThemeContext';
 import { DataProvider } from '../src/context/DataContext';
 import { PredictorProvider } from '../src/context/PredictorContext';
+
+// Set global accessibility text scale limit to prevent layout breaking
+Text.defaultProps = Text.defaultProps || {};
+Text.defaultProps.maxFontSizeMultiplier = 1.35;
 
 // Keep splash visible while loading
 SplashScreen.preventAutoHideAsync();

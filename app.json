@@ -2,6 +2,7 @@
   "expo": {
     "name": "EAPCET Predictor",
     "slug": "eapcet-predictor",
+    "jsEngine": "hermes",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -46,6 +47,12 @@
     },
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "4ea02a85-5ac9-4656-a66d-b72f6e77aa89"
+      }
     }
   }
 }

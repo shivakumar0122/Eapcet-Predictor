@@ -15,7 +15,7 @@ import { GlassCard } from '../src/components/ui/GlassCard';
 import { SearchBar } from '../src/components/ui/SearchBar';
 import { Badge } from '../src/components/ui/Badge';
 import { getAllCutoffs } from '../src/engine/counselingEngine';
-import { formatRank } from '../src/utils/rankUtils';
+import { formatRank, normalizeString } from '../src/utils/rankUtils';
 import { CATEGORY_COLUMNS } from '../src/constants/categories';
 
 export default function Comparison() {
@@ -59,9 +59,9 @@ export default function Comparison() {
 
   const filteredColleges = useMemo(() => {
     if (!search.trim()) return colleges.slice(0, 40);
-    const q = search.toLowerCase();
+    const q = normalizeString(search);
     return colleges.filter(c =>
-      c.name.toLowerCase().includes(q) || c.instCode.toLowerCase().includes(q)
+      normalizeString(c.name).includes(q) || normalizeString(c.instCode).includes(q)
     ).slice(0, 40);
   }, [search, colleges]);
 

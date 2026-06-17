@@ -14,6 +14,7 @@ import { useTheme } from '../../src/context/ThemeContext';
 import { useData } from '../../src/context/DataContext';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { CardSkeleton } from '../../src/components/ui/LoadingSkeleton';
+import APP_CONFIG from '../../src/constants/config';
 
 const { width } = Dimensions.get('window');
 
@@ -219,10 +220,15 @@ export default function Home() {
             {/* Data Info */}
             {stats && (
               <GlassCard style={styles.dataInfo} variant="surface">
-                <View style={styles.dataRow}>
-                  <Ionicons name="cloud-offline" size={18} color="#10B981" />
-                  <Text style={[styles.dataText, { color: theme.textSecondary }]}>
-                    All data offline · {stats.phase1Rows + stats.phase2Rows + stats.finalRows} cutoff entries
+                <View style={{ gap: 6 }}>
+                  <View style={styles.dataRow}>
+                    <Ionicons name="cloud-offline" size={18} color="#10B981" />
+                    <Text style={[styles.dataText, { color: theme.textSecondary }]}>
+                      All data offline · {stats.phase1Rows + stats.phase2Rows + stats.finalRows} cutoff entries
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 11, color: theme.textMuted, marginLeft: 26 }}>
+                    Dataset: {APP_CONFIG.datasetYear} (v{APP_CONFIG.datasetVersion}) · Updated: {APP_CONFIG.datasetLastUpdated}
                   </Text>
                 </View>
               </GlassCard>

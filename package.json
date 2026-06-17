@@ -5,6 +5,7 @@
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@shopify/react-native-skia": "2.2.12",
     "expo": "^54.0.0",
     "expo-asset": "~12.0.13",
     "expo-blur": "~15.0.8",
@@ -18,6 +19,7 @@
     "expo-status-bar": "~3.0.9",
     "nativewind": "^2.0.11",
     "react": "19.1.0",
+    "react-dom": "19.1.0",
     "react-native": "0.81.5",
     "react-native-draggable-flatlist": "^4.0.1",
     "react-native-gesture-handler": "~2.28.0",
@@ -39,7 +41,9 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "validate-data": "node validate_data.js",
+    "test-boundaries": "node run_boundary_tests.js"
   },
   "private": true
 }
