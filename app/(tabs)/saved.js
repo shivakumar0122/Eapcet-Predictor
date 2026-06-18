@@ -136,7 +136,7 @@ export default function Saved() {
                 ].map(phase => (
                   <View key={phase.label} style={[styles.phaseRow, { borderTopColor: theme.border }]}>
                     <Badge label={phase.label} variant={phase.allocated ? 'ALLOCATED' : 'NOT ELIGIBLE'} small />
-                    <Text style={[styles.phaseName, { color: phase.allocated ? theme.text : theme.textMuted }]} numberOfLines={1}>
+                    <Text style={[styles.phaseName, { color: phase.allocated ? theme.text : theme.textMuted }]} numberOfLines={2}>
                       {phase.allocated ? `${phase.result?.collegeName || 'N/A'} - ${phase.result?.branchName || 'N/A'}` : 'Not allocated'}
                     </Text>
                   </View>
@@ -163,10 +163,10 @@ export default function Saved() {
               <GlassCard style={styles.collegeCard}>
                 <View style={styles.collegeRow}>
                   <View style={styles.collegeInfo}>
-                    <Text style={[styles.collegeName, { color: theme.text }]} numberOfLines={1}>
+                    <Text style={[styles.collegeName, { color: theme.text }]} numberOfLines={4}>
                       {item.collegeName || item.instCode}
                     </Text>
-                    <Text style={[styles.collegeBranch, { color: theme.textSecondary }]} numberOfLines={1}>
+                    <Text style={[styles.collegeBranch, { color: theme.textSecondary }]} numberOfLines={2}>
                       {item.branchName || item.branchCode}
                     </Text>
                   </View>
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
   collegeCard: { marginBottom: 8 },
   collegeRow: { flexDirection: 'row', alignItems: 'center' },
   collegeInfo: { flex: 1, marginRight: 12 },
-  collegeName: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
+  collegeName: { fontSize: 13, fontWeight: '600', marginBottom: 2 },
   collegeBranch: { fontSize: 12 },
   // Empty
   emptyWrap: { alignItems: 'center', paddingTop: 80, gap: 10 },

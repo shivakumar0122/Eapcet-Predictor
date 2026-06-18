@@ -1,7 +1,7 @@
 /**
  * Predictor Screen — College Predictor with web options
  */
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput,
   FlatList, Alert, KeyboardAvoidingView, Platform, Modal,
@@ -34,6 +34,17 @@ export default function Predictor() {
     reorderWebOptions,
   } = usePredictor();
   const router = useRouter();
+
+  const handleBranchPress = useCallback((item, isAdded) => {
+    if (isAdded) {
+      const found = webOptions.find(o => o.instCode === item.instCode && o.branchCode === item.branchCode);
+      if (found) {
+        removeWebOption(found.id);
+      }
+    } else {
+      addWebOption(item);
+    }
+  }, [webOptions, addWebOption, removeWebOption]);
 
   const handleMoveUp = useCallback((index) => {
     if (index === 0) return;
@@ -79,13 +90,13 @@ export default function Predictor() {
 
   // Search colleges (all colleges, not just supported ones, for transparency)
   const filteredColleges = useMemo(() => {
-    if (!searchQuery.trim()) return colleges.slice(0, 30);
+    if (!searchQuery.trim()) return colleges;
     const q = normalizeString(searchQuery);
     return colleges.filter(c =>
       normalizeString(c.name).includes(q) ||
       normalizeString(c.instCode).includes(q) ||
       (c.place && normalizeString(c.place).includes(q))
-    ).slice(0, 50);
+    );
   }, [searchQuery, colleges]);
 
   const handlePredict = () => {
@@ -441,9 +452,9 @@ export default function Predictor() {
                         >
                           <View style={styles.modalItemInfo}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 2 }}>
-                              <Text style={[styles.modalItemName, { color: theme.text }]} numberOfLines={1}>
-                                {item.name}
-                              </Text>
+                               <Text style={[styles.modalItemName, { color: theme.text, flex: 1, fontSize: 13 }]} numberOfLines={4}>
+                                 {item.name}
+                               </Text>
                               {item.isSupported && (
                                 <Badge label="Verified" variant="primary" small />
                               )}
@@ -481,15 +492,10 @@ export default function Predictor() {
                         );
                         return (
                           <TouchableOpacity
-                            onPress={() => {
-                              if (!isAdded) {
-                                addWebOption(item);
-                              }
-                            }}
-                            disabled={isAdded}
+                            onPress={() => handleBranchPress(item, isAdded)}
                             style={[
                               styles.modalItem,
-                              { borderBottomColor: theme.border, opacity: isAdded ? 0.5 : 1 },
+                              { borderBottomColor: theme.border, opacity: isAdded ? 0.9 : 1 },
                             ]}
                           >
                             <View style={styles.modalItemInfo}>
@@ -501,9 +507,9 @@ export default function Predictor() {
                               </Text>
                             </View>
                             {isAdded ? (
-                              <Ionicons name="checkmark-circle" size={22} color="#10B981" />
+                              <Ionicons name="remove-circle-outline" size={24} color="#F43F5E" />
                             ) : (
-                              <Ionicons name="add-circle-outline" size={22} color={theme.colors.primary} />
+                              <Ionicons name="add-circle-outline" size={24} color={theme.colors.primary} />
                             )}
                           </TouchableOpacity>
                         );
@@ -556,7 +562,7 @@ export default function Predictor() {
                         />
                         <View style={{ flex: 1, gap: 2 }}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <Text style={[styles.modalItemName, { color: theme.text, flexShrink: 1 }]} numberOfLines={1}>
+                            <Text style={[styles.modalItemName, { color: theme.text, flexShrink: 1 }]} numberOfLines={4}>
                               {item.collegeName}
                             </Text>
                             <Badge
@@ -565,7 +571,7 @@ export default function Predictor() {
                               small
                             />
                           </View>
-                          <Text style={[styles.modalItemSub, { color: theme.textSecondary }]} numberOfLines={1}>
+                          <Text style={[styles.modalItemSub, { color: theme.textSecondary }]} numberOfLines={2}>
                             {item.branchCode} · {item.branchName}
                           </Text>
                           <Text style={{ fontSize: 11, color: theme.textMuted }}>
@@ -649,7 +655,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14, borderBottomWidth: 1,
   },
   modalItemInfo: { flex: 1, marginRight: 12 },
-  modalItemName: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
+  modalItemName: { fontSize: 13, fontWeight: '600', marginBottom: 2 },
   modalItemSub: { fontSize: 12 },
   emptySearch: { textAlign: 'center', padding: 40, fontSize: 14 },
   backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 20, marginBottom: 12 },

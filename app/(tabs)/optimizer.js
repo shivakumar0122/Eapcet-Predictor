@@ -240,14 +240,14 @@ export default function Optimizer() {
                       <View style={styles.resultHeader}>
                         <View style={styles.resultInfo}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 2 }}>
-                            <Text style={[styles.resultName, { color: theme.text, flexShrink: 1 }]} numberOfLines={1}>
+                            <Text style={[styles.resultName, { color: theme.text, flexShrink: 1 }]} numberOfLines={4}>
                               {item.collegeName}
                             </Text>
                             {supportedCodes.has(item.instCode) && (
                               <Badge label="Verified" variant="primary" small />
                             )}
                           </View>
-                          <Text style={[styles.resultBranch, { color: theme.textSecondary }]} numberOfLines={1}>
+                          <Text style={[styles.resultBranch, { color: theme.textSecondary }]} numberOfLines={2}>
                             <Text style={{ fontWeight: '700' }}>{item.branchCode}</Text> — {item.branchName}
                           </Text>
                           <Text style={[styles.resultMeta, { color: theme.textMuted }]}>
@@ -398,7 +398,7 @@ const styles = StyleSheet.create({
   resultCard: { marginBottom: 0 },
   resultHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
   resultInfo: { flex: 1, marginRight: 8 },
-  resultName: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
+  resultName: { fontSize: 13, fontWeight: '600', marginBottom: 2 },
   resultBranch: { fontSize: 12, marginBottom: 2 },
   resultMeta: { fontSize: 11 },
   resultStats: { flexDirection: 'row', gap: 20, marginBottom: 10 },

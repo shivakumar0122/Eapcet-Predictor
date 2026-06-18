@@ -26,11 +26,11 @@ export function WebOptionItem({ item, index, onRemove, drag, isActive }) {
 
       {/* College Info */}
       <View style={styles.info}>
-        <Text style={[styles.collegeName, { color: theme.text }]} numberOfLines={1}>
-          {truncate(item.collegeName, 24)}
+        <Text style={[styles.collegeName, { color: theme.text }]} numberOfLines={4}>
+          {item.collegeName}
         </Text>
-        <Text style={[styles.branchName, { color: theme.textSecondary }]} numberOfLines={1}>
-          {truncate(item.branchName, 26)}
+        <Text style={[styles.branchName, { color: theme.textSecondary }]} numberOfLines={2}>
+          {item.branchName}
         </Text>
         <Text style={[styles.code, { color: theme.textMuted }]}>
           {item.instCode} · {item.branchCode}
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   info: { flex: 1 },
-  collegeName: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
+  collegeName: { fontSize: 13, fontWeight: '600', marginBottom: 2 },
   branchName: { fontSize: 12, marginBottom: 2 },
   code: { fontSize: 11, fontWeight: '500' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },

@@ -86,7 +86,9 @@ export default function Onboarding() {
           showsHorizontalScrollIndicator={false}
           onScroll={onScroll}
           onMomentumScrollEnd={e => {
-            setCurrentIndex(Math.round(e.nativeEvent.contentOffset.x / width));
+            const calculatedIndex = Math.round(e.nativeEvent.contentOffset.x / width);
+            const clamped = Math.max(0, Math.min(SLIDES.length - 1, calculatedIndex));
+            setCurrentIndex(clamped);
           }}
           keyExtractor={item => item.id}
           renderItem={({ item }) => (

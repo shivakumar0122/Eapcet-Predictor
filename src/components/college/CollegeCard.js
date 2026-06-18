@@ -34,7 +34,7 @@ export function CollegeCard({ college, onPress, cutoffRank, studentRank, label, 
             </LinearGradient>
           </View>
           <View style={styles.info}>
-            <Text style={[styles.name, { color: theme.text }]} numberOfLines={2}>
+            <Text style={[styles.name, { color: theme.text }]} numberOfLines={4}>
               {college.name || college.collegeName}
             </Text>
             <Text style={[styles.sub, { color: theme.textMuted }]}>
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   info: { flex: 1 },
-  name: { fontSize: 14, fontWeight: '600', marginBottom: 4, lineHeight: 20 },
+  name: { fontSize: 13, fontWeight: '600', marginBottom: 4, lineHeight: 20 },
   sub: { fontSize: 12 },
   cutoffRow: {
     flexDirection: 'row',

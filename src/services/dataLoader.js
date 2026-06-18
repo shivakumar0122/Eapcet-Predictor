@@ -27,6 +27,20 @@ const ASSETS = {
   supported: require('../../assets/data/supported.xlsx'),
 };
 
+// Validates a row to ensure it's a real cutoff row and not a header or disclaimer row
+function isValidCutoffRow(row) {
+  if (!row) return false;
+  const instCode = (row['INST CODE'] || row['INSTCODE'] || '').trim();
+  const branchCode = (row['BRANCH CODE'] || row['BRANCHCODE'] || '').trim();
+  
+  // Real college codes are alphanumeric strings of 3-8 chars
+  const isValidInst = /^[A-Z0-9]{3,8}$/i.test(instCode);
+  // Real branch codes are alphanumeric strings of 2-5 chars
+  const isValidBranch = /^[A-Z0-9]{2,5}$/i.test(branchCode);
+  
+  return isValidInst && isValidBranch;
+}
+
 /**
  * Main data loading function.
  * Returns { phase1, phase2, finalphase, supportedCodes, indexes, stats }
@@ -67,17 +81,19 @@ export async function loadAllData(onProgress) {
     const rawSupported = await parseSupportedXlsx(ASSETS.supported);
 
     onProgress?.('Normalizing data...', 65);
-    const supportedCodes = extractSupportedCodes(rawSupported);
+    // Normalize and filter out invalid rows (like disclaimers/headers)
+    let phase1 = rawPhase1.map(normalizeCutoffRow).filter(isValidCutoffRow);
+    let phase2 = rawPhase2.map(normalizeCutoffRow).filter(isValidCutoffRow);
+    let finalphase = rawFinal.map(normalizeCutoffRow).filter(isValidCutoffRow);
 
-    // Normalize rows
-    let phase1 = rawPhase1.map(normalizeCutoffRow);
-    let phase2 = rawPhase2.map(normalizeCutoffRow);
-    let finalphase = rawFinal.map(normalizeCutoffRow);
-
-    // Keep all colleges for full transparency (do not filter out)
-    // phase1 = filterBySupportedColleges(phase1, supportedCodes);
-    // phase2 = filterBySupportedColleges(phase2, supportedCodes);
-    // finalphase = filterBySupportedColleges(finalphase, supportedCodes);
+    // Extract all unique college codes from the datasets to make every college available
+    const supportedCodes = new Set();
+    [...phase1, ...phase2, ...finalphase].forEach(row => {
+      const code = (row['INST CODE'] || row['INSTCODE'] || '').trim().toUpperCase();
+      if (code) {
+        supportedCodes.add(code);
+      }
+    });
 
     onProgress?.('Caching data...', 80);
     await Promise.all([

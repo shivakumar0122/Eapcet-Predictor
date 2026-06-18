@@ -20,7 +20,7 @@ export const APP_CONFIG = {
   },
 
   // Data version — bump to force reload
-  DATA_VERSION: '1.0.8',
+  DATA_VERSION: '1.1.0',
 
   // Dataset Version Transparency info
   datasetYear: 2025,

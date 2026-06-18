@@ -223,10 +223,10 @@ export default function Search() {
               <GlassCard style={styles.resultCard}>
                 <View style={styles.resultRow}>
                   <View style={styles.resultInfo}>
-                    <Text style={[styles.resultName, { color: theme.text }]} numberOfLines={1}>
+                    <Text style={[styles.resultName, { color: theme.text }]} numberOfLines={4}>
                       {item.instName}
                     </Text>
-                    <Text style={[styles.resultBranch, { color: theme.textSecondary }]} numberOfLines={1}>
+                    <Text style={[styles.resultBranch, { color: theme.textSecondary }]} numberOfLines={2}>
                       {item.branchName}
                     </Text>
                     <Text style={[styles.resultMeta, { color: theme.textMuted }]}>
@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
   resultCard: { marginBottom: 6 },
   resultRow: { flexDirection: 'row', alignItems: 'center' },
   resultInfo: { flex: 1 },
-  resultName: { fontSize: 14, fontWeight: '600', marginBottom: 2 },
+  resultName: { fontSize: 13, fontWeight: '600', marginBottom: 2 },
   resultBranch: { fontSize: 12, marginBottom: 2 },
   resultMeta: { fontSize: 11 },
   resultRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },

@@ -47,7 +47,7 @@ export function PhaseResultCard({ phaseLabel, result, mlResult, onToggleFavorite
         <>
           {/* Allocated College */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-            <Text style={[styles.collegeName, { color: theme.text, flex: 1 }]} numberOfLines={2}>
+            <Text style={[styles.collegeName, { color: theme.text, flex: 1 }]} numberOfLines={4}>
               {option.collegeName}
             </Text>
             {onToggleFavorite && (
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   collegeName: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
     marginBottom: 4,
   },
